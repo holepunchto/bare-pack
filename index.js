@@ -47,7 +47,11 @@ module.exports = async function pack(
     deferredProtocol = 'deferred:'
   } = opts
 
-  if (base !== null) base = new URL(base)
+  // The entry and the base are resolved like every module is, so that they are
+  // where the modules they lead to say they are.
+  entry = await resolveModule(entry)
+
+  if (base !== null) base = await resolveModule(directory(new URL(base)))
 
   const offloadAddons = offload === true || (offload && offload.addons === true)
   const offloadAssets = offload === true || (offload && offload.assets === true)
@@ -67,6 +71,15 @@ module.exports = async function pack(
 
   while (deferred.length > 0) {
     await Promise.all(deferred.splice(0).map(collect))
+  }
+
+  // A module reached through a symlink can be outside of the base, which the
+  // bundle would otherwise have to climb out of.
+  if (base !== null) {
+    base = root(
+      Array.from(dependencies.values(), ({ url }) => url),
+      base
+    )
   }
 
   const rewrites = new Map()
@@ -290,4 +303,36 @@ function transformImportsMapEntry(value, fn) {
   if (typeof value === 'string') return fn(value)
 
   return transformImportsMap(value, fn)
+}
+
+module.exports.root = root
+
+// The deepest directory that holds `base`, if given, and every file URL among
+// `urls`.
+function root(urls, base = null) {
+  let prefix = base === null ? null : base.href
+
+  for (const url of urls) {
+    const href = typeof url === 'string' ? url : url.href
+
+    if (!href.startsWith('file:')) continue
+
+    if (prefix === null) {
+      prefix = href.slice(0, href.lastIndexOf('/') + 1)
+
+      continue
+    }
+
+    while (!href.startsWith(prefix)) {
+      prefix = prefix.slice(0, prefix.lastIndexOf('/', prefix.length - 2) + 1)
+    }
+  }
+
+  return prefix === null ? null : new URL(prefix)
+}
+
+function directory(url) {
+  if (!url.pathname.endsWith('/')) url.pathname += '/'
+
+  return url
 }

@@ -832,6 +832,64 @@ test('resolveModule, symlinked package', async (t) => {
   t.is(bundle.resolutions['file:///app/foo.js'].bar, 'file:///store/bar/index.js')
 })
 
+test('resolveModule, symlinked entry', async (t) => {
+  const modules = {
+    'file:///store/app/foo.js': "require('./bar.js')",
+    'file:///store/app/bar.js': 'module.exports = 42'
+  }
+
+  function readModule(url) {
+    return modules[url.href] ?? null
+  }
+
+  function resolveModule(url) {
+    return new URL(url.href.replace('file:///link/', 'file:///store/app/'))
+  }
+
+  const bundle = await pack(new URL('file:///link/foo.js'), {}, readModule, null, resolveModule)
+
+  t.is(bundle.main, 'file:///store/app/foo.js')
+  t.alike([...bundle.keys()].sort(), ['file:///store/app/bar.js', 'file:///store/app/foo.js'])
+})
+
+test('resolveModule, module outside of base', async (t) => {
+  const modules = {
+    'file:///app/foo.js': "require('bar')",
+    'file:///app/node_modules/bar/package.json': '{ "name": "bar" }',
+    'file:///app/node_modules/bar/index.js': 'module.exports = 42',
+    'file:///store/bar/package.json': '{ "name": "bar" }',
+    'file:///store/bar/index.js': 'module.exports = 42'
+  }
+
+  function readModule(url) {
+    return modules[url.href] ?? null
+  }
+
+  function resolveModule(url) {
+    return new URL(url.href.replace('file:///app/node_modules/bar/', 'file:///store/bar/'))
+  }
+
+  const bundle = await pack(
+    new URL('file:///app/foo.js'),
+    { resolve: traverse.resolve.bare, base: new URL('file:///app/') },
+    readModule,
+    null,
+    resolveModule
+  )
+
+  t.alike([...bundle.keys()].sort(), [
+    '/app/foo.js',
+    '/store/bar/index.js',
+    '/store/bar/package.json'
+  ])
+})
+
+test('root', (t) => {
+  t.is(pack.root(['file:///app/a/foo.js', 'file:///app/b/bar.js']).href, 'file:///app/')
+  t.is(pack.root(['file:///app/foo.js'], new URL('file:///app/lib/')).href, 'file:///app/')
+  t.is(pack.root(['builtin:fs']), null)
+})
+
 test('resolveModule, without options', async (t) => {
   function readModule(url) {
     if (url.href === 'file:///foo.js') return "require('./bar.js')"

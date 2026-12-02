@@ -73,7 +73,7 @@ URLs with the `builtin:`, `linked:`, or `deferred:` protocol are never offloaded
 
 ## Symlinks
 
-Modules are resolved from the `URL`s they are read at, so a package installed through a symlink, as pnpm does, has its dependencies looked up next to the link rather than where the package actually lives. To follow symlinks like the module systems of Bare and Node do, provide a `resolveModule` callback after `writeFile` that maps each resolved `URL` to its real path.
+Modules are resolved from the `URL`s they are read at, so a package installed through a symlink, as pnpm does, has its dependencies looked up next to the link rather than where the package actually lives. To follow symlinks like the module systems of Bare and Node do, provide a `resolveModule` callback after `writeFile` that maps each resolved `URL` to its real path. The entry and `base` are passed through it as well. A module that then lies outside of `base` widens it to the deepest directory that holds them all, so that no key of the bundle climbs out of it. `pack.root(urls[, base])` finds that directory for any set of `URL`s, such as the keys of a bundle packed without a `base`.
 
 ## CLI
 

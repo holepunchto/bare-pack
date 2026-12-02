@@ -96,4 +96,12 @@ declare namespace pack {
   }
 }
 
+declare namespace pack {
+  /**
+   * The deepest directory that holds `base`, if given, and every `file:` URL among `urls`, such as
+   * the keys of a bundle. A bundle unmounted there has no key that climbs out of it.
+   */
+  export function root(urls: Iterable<URL | string>, base?: URL | null): URL | null
+}
+
 export = pack
